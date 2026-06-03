@@ -1,0 +1,2903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Command Center</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #6B4FBB;
+            --primary-light: #8B6FDB;
+            --primary-dark: #3D2A8A;
+            --accent: #E8A838;
+            --bg: #F5F4F9;
+            --surface: #FFFFFF;
+            --border: #E0DCF0;
+            --text: #2D2D3A;
+            --text-muted: #7A7A90;
+            --red: #D32F2F;
+            --orange: #E65100;
+            --green: #2E7D32;
+            --blue: #1565C0;
+            --sidebar-width: 230px;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            font-size: 14px;
+        }
+
+        /* ===================== SIDEBAR ===================== */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--primary-dark);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            overflow-y: auto;
+        }
+
+        .sidebar-brand {
+            padding: 22px 18px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.12);
+            cursor: pointer;
+        }
+
+        .sidebar-brand:hover { opacity: 0.9; }
+
+        .sidebar-brand h1 {
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+        }
+
+        .sidebar-brand p {
+            font-size: 11px;
+            opacity: 0.55;
+            margin-top: 3px;
+        }
+
+        .nav-section { padding: 10px 0 4px; }
+
+        .nav-label {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            opacity: 0.45;
+            padding: 6px 18px 4px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 18px;
+            cursor: pointer;
+            font-size: 13px;
+            opacity: 0.75;
+            transition: background 0.15s, opacity 0.15s;
+            border-radius: 0;
+            position: relative;
+        }
+
+        .nav-item:hover { background: rgba(255,255,255,0.1); opacity: 1; }
+
+        .nav-item.active {
+            background: rgba(255,255,255,0.18);
+            opacity: 1;
+            font-weight: 600;
+        }
+
+        .nav-item.drag-over {
+            background: rgba(255,255,255,0.25);
+            border-top: 2px solid rgba(255,255,255,0.7);
+            opacity: 1;
+        }
+
+        .nav-item[draggable="true"] { cursor: grab; }
+        .nav-item[draggable="true"]:active { cursor: grabbing; }
+
+        .drag-handle {
+            font-size: 12px;
+            opacity: 0.4;
+            margin-left: auto;
+            padding-left: 4px;
+            flex-shrink: 0;
+        }
+
+        .nav-item .nav-icon { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+
+        .nav-badge {
+            margin-left: auto;
+            background: rgba(255,255,255,0.22);
+            border-radius: 12px;
+            padding: 1px 7px;
+            font-size: 11px;
+            font-weight: 700;
+            min-width: 20px;
+            text-align: center;
+        }
+
+        .nav-badge.urgent { background: #C62828; }
+        .nav-badge.hidden { display: none; }
+
+        /* ===================== MAIN ===================== */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 11px 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .topbar-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--text);
+            flex: 1;
+        }
+
+        .search-wrap {
+            position: relative;
+        }
+
+        .search-wrap input {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 7px 12px 7px 34px;
+            font-size: 13px;
+            width: 210px;
+            outline: none;
+            background: var(--bg);
+            color: var(--text);
+            transition: border-color 0.15s, width 0.2s;
+        }
+
+        .search-wrap input:focus { border-color: var(--primary); width: 260px; }
+
+        .search-icon {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 14px;
+            pointer-events: none;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-light); }
+        .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+        .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+        .btn-danger { background: transparent; border: 1.5px solid #EF9A9A; color: var(--red); }
+        .btn-danger:hover { background: #FFEBEE; }
+
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        /* ===================== STATS ===================== */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: box-shadow 0.15s, transform 0.15s;
+        }
+
+        .stat-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); transform: translateY(-1px); }
+
+        .stat-card .s-label {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .stat-card .s-value {
+            font-size: 30px;
+            font-weight: 900;
+            color: var(--primary);
+            line-height: 1;
+        }
+
+        .stat-card .s-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .stat-card.red .s-value { color: var(--red); }
+        .stat-card.orange .s-value { color: var(--orange); }
+        .stat-card.green .s-value { color: var(--green); }
+        .stat-card.blue .s-value { color: var(--blue); }
+
+        /* ===================== FILTERS ===================== */
+        .filter-bar {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-label { font-size: 11px; font-weight: 700; color: var(--text-muted); margin-right: 2px; }
+
+        .chip {
+            padding: 5px 12px;
+            border-radius: 20px;
+            border: 1.5px solid var(--border);
+            background: var(--surface);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            color: var(--text);
+        }
+
+        .chip:hover { border-color: var(--primary); color: var(--primary); }
+        .chip.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        /* ===================== TASK CARDS ===================== */
+        .task-list { display: flex; flex-direction: column; gap: 8px; }
+
+        .task-card {
+            background: var(--surface);
+            border-radius: 10px;
+            padding: 13px 15px;
+            border: 1px solid var(--border);
+            border-left: 4px solid transparent;
+            transition: box-shadow 0.15s, transform 0.15s;
+            cursor: pointer;
+        }
+
+        .task-card:hover { box-shadow: 0 3px 10px rgba(0,0,0,0.08); transform: translateY(-1px); }
+        .task-card.p-high { border-left-color: #EF5350; }
+        .task-card.p-medium { border-left-color: var(--accent); }
+        .task-card.p-low { border-left-color: #66BB6A; }
+        .task-card.is-done { opacity: 0.55; }
+        .task-card.is-done .task-title { text-decoration: line-through; color: var(--text-muted); }
+
+        .task-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .check-box {
+            width: 19px;
+            height: 19px;
+            border-radius: 5px;
+            border: 2px solid var(--border);
+            flex-shrink: 0;
+            margin-top: 1px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 900;
+            color: white;
+            transition: all 0.15s;
+        }
+
+        .check-box:hover { border-color: var(--primary); }
+        .check-box.done { background: #43A047; border-color: #43A047; }
+
+        .task-body { flex: 1; min-width: 0; }
+
+        .task-title {
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 1.3;
+            margin-bottom: 5px;
+        }
+
+        .task-meta {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        /* Status tags */
+        .s-not-started     { background: #F3F3F3; color: #555; }
+        .s-in-progress     { background: #E3F2FD; color: #1565C0; }
+        .s-waiting         { background: #FFF8E1; color: #E65100; }
+        .s-follow-up       { background: #FCE4EC; color: #C62828; }
+        .s-on-hold         { background: #EDE7F6; color: #6A1B9A; }
+        .s-completed       { background: #E8F5E9; color: #2E7D32; }
+
+        /* Priority tags */
+        .p-high-tag   { background: #FFEBEE; color: var(--red); }
+        .p-medium-tag { background: #FFF8E1; color: #E65100; }
+        .p-low-tag    { background: #E8F5E9; color: var(--green); }
+
+        .due-tag { font-size: 11px; color: var(--text-muted); }
+        .due-overdue { color: var(--red); font-weight: 700; }
+        .due-today { color: var(--orange); font-weight: 700; }
+        .due-soon { color: #E65100; font-weight: 600; }
+
+        .contact-tag { font-size: 11px; color: var(--blue); display: flex; align-items: center; gap: 3px; }
+
+        .task-notes-preview {
+            margin-top: 5px;
+            font-size: 12px;
+            color: var(--text-muted);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            line-height: 1.4;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            width: 30px;
+            height: 30px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: var(--text-muted);
+            transition: all 0.15s;
+        }
+
+        .icon-btn:hover { background: var(--bg); }
+        .icon-btn.del:hover { background: #FFEBEE; }
+
+        /* ===================== PROJECT GROUP (dashboard) ===================== */
+        .proj-group {
+            background: var(--surface);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            margin-bottom: 14px;
+            overflow: hidden;
+        }
+
+        .proj-group-head {
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .proj-group-head:hover { background: var(--bg); }
+
+        .proj-group-head h3 { font-size: 14px; font-weight: 700; flex: 1; }
+
+        .proj-group-body { padding: 12px; }
+
+        .progress-bar {
+            height: 5px;
+            background: var(--border);
+            border-radius: 3px;
+            margin: 4px 0 2px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 3px;
+            transition: width 0.4s ease;
+        }
+
+        .prog-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        /* ===================== CALLS VIEW ===================== */
+        .call-card {
+            background: var(--surface);
+            border-radius: 10px;
+            padding: 14px 16px;
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: box-shadow 0.15s;
+        }
+
+        .call-card:hover { box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+
+        .call-avatar {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: #E3F2FD;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .call-info { flex: 1; min-width: 0; }
+        .call-name { font-size: 14px; font-weight: 700; }
+        .call-context { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+        .call-phone { font-size: 14px; font-weight: 700; color: var(--blue); white-space: nowrap; }
+
+        /* ===================== MODALS ===================== */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(20,15,40,0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 500;
+            padding: 20px;
+            backdrop-filter: blur(2px);
+        }
+
+        .overlay.hidden { display: none; }
+
+        .modal {
+            background: var(--surface);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 560px;
+            max-height: 92vh;
+            overflow-y: auto;
+            box-shadow: 0 24px 64px rgba(0,0,0,0.22);
+        }
+
+        .modal.wide { max-width: 660px; }
+
+        .modal-head {
+            padding: 22px 24px 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .modal-head h3 { font-size: 17px; font-weight: 800; flex: 1; }
+
+        .close-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: var(--bg);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            transition: background 0.15s;
+        }
+
+        .close-btn:hover { background: var(--border); }
+
+        .modal-body { padding: 20px 24px; }
+
+        .modal-foot {
+            padding: 0 24px 22px;
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        .form-group { margin-bottom: 14px; }
+
+        .form-group label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            font-family: inherit;
+            color: var(--text);
+            background: var(--surface);
+            transition: border-color 0.15s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus { border-color: var(--primary); }
+
+        .form-group textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        .input-error { border-color: var(--red) !important; }
+
+        /* Detail view */
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+
+        .detail-field .d-label {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .detail-field .d-value { font-size: 14px; }
+
+        .contact-box {
+            background: #E3F2FD;
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .notes-box {
+            background: var(--bg);
+            border-radius: 8px;
+            padding: 12px 14px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--text);
+        }
+
+        /* ===================== IMAGE GALLERY ===================== */
+        .image-gallery {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .img-thumb-wrap {
+            position: relative;
+            display: inline-block;
+        }
+
+        .img-thumb {
+            width: 90px;
+            height: 90px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid var(--border);
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            display: block;
+        }
+
+        .img-thumb:hover { transform: scale(1.04); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+
+        .img-remove-btn {
+            position: absolute;
+            top: -7px;
+            right: -7px;
+            width: 22px;
+            height: 22px;
+            background: #C62828;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 12px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+        }
+
+        .img-remove-btn:hover { background: #B71C1C; }
+
+        .img-upload-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1.5px dashed var(--border);
+            background: var(--bg);
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: border-color 0.15s, color 0.15s;
+        }
+
+        .img-upload-label:hover { border-color: var(--primary); color: var(--primary); }
+
+        .img-hint { font-size: 11px; color: var(--text-muted); margin-top: 5px; }
+
+        .note-entry {
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .note-entry:last-child { border-bottom: none; padding-bottom: 0; }
+        .note-entry:first-child { padding-top: 0; }
+
+        .note-timestamp {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--primary);
+            margin-bottom: 3px;
+        }
+
+        .note-text {
+            font-size: 13px;
+            white-space: pre-wrap;
+            line-height: 1.6;
+            color: var(--text);
+        }
+
+        .add-note-area {
+            margin-top: 10px;
+            border-top: 1px solid var(--border);
+            padding-top: 10px;
+        }
+
+        .add-note-area textarea {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 68px;
+            outline: none;
+            color: var(--text);
+            background: var(--surface);
+            transition: border-color 0.15s;
+            box-sizing: border-box;
+            line-height: 1.5;
+        }
+
+        .add-note-area textarea:focus { border-color: var(--primary); }
+
+        .notes-existing {
+            background: var(--bg);
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        /* Empty / No results */
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-state .e-icon { font-size: 40px; margin-bottom: 12px; }
+        .empty-state p { font-size: 13px; }
+        .empty-link { color: var(--primary); cursor: pointer; font-weight: 600; }
+        .empty-link:hover { text-decoration: underline; }
+
+        /* Section header */
+        .sec-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .sec-head h3 { font-size: 15px; font-weight: 700; }
+        .sec-count {
+            background: var(--border);
+            border-radius: 10px;
+            padding: 1px 8px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+        /* Completed divider */
+        .completed-divider {
+            text-align: center;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin: 20px 0 12px;
+            position: relative;
+        }
+
+        .completed-divider::before,
+        .completed-divider::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 38%;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .completed-divider::before { left: 0; }
+        .completed-divider::after { right: 0; }
+
+        /* Overdue banner */
+        .overdue-banner {
+            background: #FFEBEE;
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--red);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* ===================== WELCOME MODAL ===================== */
+        .welcome-hero {
+            text-align: center;
+            padding: 8px 0 20px;
+        }
+
+        .welcome-hero .w-icon { font-size: 52px; margin-bottom: 12px; }
+        .welcome-hero h2 { font-size: 22px; font-weight: 900; color: var(--primary-dark); margin-bottom: 8px; }
+        .welcome-hero p { font-size: 14px; color: var(--text-muted); line-height: 1.6; max-width: 380px; margin: 0 auto; }
+
+        .welcome-divider {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 20px 0;
+        }
+
+        .welcome-step-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+
+        .section-preview-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 14px;
+            max-height: 160px;
+            overflow-y: auto;
+        }
+
+        .section-preview-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 12px;
+            background: var(--bg);
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .section-preview-item .remove-section-btn {
+            margin-left: auto;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text-muted);
+            padding: 0 2px;
+            border-radius: 4px;
+            transition: color 0.15s;
+        }
+
+        .section-preview-item .remove-section-btn:hover { color: var(--red); }
+
+        .add-section-inline {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+        }
+
+        .add-section-inline .form-group { margin-bottom: 0; }
+
+    </style>
+</head>
+<body>
+
+<!-- ======================== AUTH OVERLAY ======================== -->
+<div class="overlay" id="auth-overlay" style="z-index:9999;background:rgba(20,15,40,0.85)">
+    <div class="modal" style="max-width:420px">
+        <div class="modal-body" style="padding:32px 32px 24px">
+            <div style="text-align:center;margin-bottom:28px">
+                <div style="font-size:48px;margin-bottom:12px">⚡</div>
+                <h2 style="font-size:22px;font-weight:900;color:var(--primary-dark);margin-bottom:6px">Command Center</h2>
+                <p style="font-size:13px;color:var(--text-muted)" id="auth-subtitle">Sign in to access your tracker from any device.</p>
+            </div>
+
+            <div id="auth-error" style="display:none;background:#FFEBEE;border-radius:8px;padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:16px;font-weight:600"></div>
+
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email"
+                       onkeydown="if(event.key==='Enter')document.getElementById('auth-password').focus()">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password"
+                       onkeydown="if(event.key==='Enter')authSubmit()">
+            </div>
+
+            <div id="auth-name-group" class="form-group" style="display:none">
+                <label>Your Name <span style="font-weight:400;text-transform:none">(for your tracker)</span></label>
+                <input type="text" id="auth-name" placeholder="e.g. Towanda"
+                       onkeydown="if(event.key==='Enter')authSubmit()">
+            </div>
+
+            <button class="btn btn-primary" style="width:100%;padding:11px;font-size:14px;margin-top:4px" onclick="authSubmit()" id="auth-submit-btn">Sign In</button>
+
+            <div style="text-align:center;margin-top:16px;font-size:13px;color:var(--text-muted)">
+                <span id="auth-toggle-text">Don't have an account?</span>
+                <span style="color:var(--primary);cursor:pointer;font-weight:600;margin-left:4px" onclick="toggleAuthMode()" id="auth-toggle-link">Create one</span>
+            </div>
+
+            <div style="text-align:center;margin-top:10px">
+                <span style="color:var(--text-muted);font-size:12px;cursor:pointer" onclick="showForgotPassword()">Forgot password?</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================== SIDEBAR ======================== -->
+<nav class="sidebar">
+    <div class="sidebar-brand" onclick="openSettings()" title="Click to rename your tracker">
+        <h1 id="sidebar-title">⚡ Command Center</h1>
+        <p id="sidebar-subtitle">Your Project Tracker</p>
+    </div>
+
+    <div class="nav-section">
+        <div class="nav-label">Overview</div>
+        <div class="nav-item active" onclick="setView('dashboard')">
+            <span class="nav-icon">🏠</span> Dashboard
+            <span class="nav-badge" id="nb-all">0</span>
+        </div>
+        <div class="nav-item" onclick="setView('follow-ups')">
+            <span class="nav-icon">🔔</span> Follow-Ups
+            <span class="nav-badge urgent" id="nb-followups">0</span>
+        </div>
+        <div class="nav-item" onclick="setView('calls')">
+            <span class="nav-icon">📞</span> Calls to Make
+            <span class="nav-badge" id="nb-calls">0</span>
+        </div>
+        <div class="nav-item" onclick="setView('high-priority')">
+            <span class="nav-icon">🔴</span> High Priority
+            <span class="nav-badge urgent" id="nb-high">0</span>
+        </div>
+        <div class="nav-item" onclick="setView('completed')">
+            <span class="nav-icon">✅</span> Completed
+        </div>
+    </div>
+
+    <!-- Dynamic sections injected here -->
+    <div id="sidebar-sections"></div>
+
+    <div class="nav-section" style="margin-top:auto;padding-top:6px;border-top:1px solid rgba(255,255,255,0.12)">
+        <div class="nav-item" onclick="openManageSections()" style="font-size:12px;opacity:0.8">
+            <span class="nav-icon" style="font-size:13px">📂</span> Manage Sections
+        </div>
+        <div class="nav-item" onclick="openSettings()" style="font-size:12px;opacity:0.8">
+            <span class="nav-icon" style="font-size:13px">⚙️</span> Settings
+        </div>
+    </div>
+</nav>
+
+<!-- ======================== MAIN ======================== -->
+<div class="main">
+    <div class="topbar">
+        <div class="topbar-title" id="view-title">Dashboard</div>
+        <div class="search-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="search-input" placeholder="Search everything…" oninput="render()">
+        </div>
+        <button class="btn btn-outline" onclick="openReports()" style="gap:6px">📊 Reports</button>
+        <button class="btn btn-primary" onclick="openAdd()">＋ Add Item</button>
+    </div>
+
+    <div class="content" id="content"></div>
+</div>
+
+<!-- ======================== WELCOME / SETUP MODAL ======================== -->
+<div class="overlay hidden" id="welcome-overlay">
+    <div class="modal">
+        <div class="modal-body">
+            <div class="welcome-hero">
+                <div class="w-icon">⚡</div>
+                <h2>Welcome to Command Center!</h2>
+                <p>A personal task tracker that lives in your browser — no apps, no accounts. Let's get you set up in just a moment.</p>
+            </div>
+
+            <hr class="welcome-divider">
+
+            <div class="welcome-step-label">Step 1 — Name your tracker</div>
+            <div class="form-group">
+                <label>Tracker Name <span style="font-weight:400;text-transform:none">(appears in your sidebar)</span></label>
+                <input type="text" id="w-name" placeholder="e.g. My Command Center, Sarah's Business Hub" maxlength="60">
+            </div>
+
+            <hr class="welcome-divider">
+
+            <div class="welcome-step-label">Step 2 — Add your first section</div>
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">Sections are the areas of your life or work you want to track — a business, a property, a side project, personal goals, anything.</p>
+
+            <div id="welcome-sections-list" class="section-preview-list" style="display:none"></div>
+
+            <div class="add-section-inline">
+                <div class="form-group" style="flex:0 0 68px">
+                    <label>Icon</label>
+                    <input type="text" id="w-icon" placeholder="🏠" maxlength="4" style="font-size:20px;text-align:center;padding:6px">
+                </div>
+                <div class="form-group" style="flex:1">
+                    <label>Section Name *</label>
+                    <input type="text" id="w-section-name" placeholder="e.g. My Business, Home, Side Project…"
+                           onkeydown="if(event.key==='Enter')addWelcomeSection()">
+                </div>
+                <button class="btn btn-outline" onclick="addWelcomeSection()" style="flex-shrink:0;margin-bottom:0">＋ Add</button>
+            </div>
+
+            <div style="font-size:11px;color:var(--text-muted);margin-top:6px;margin-bottom:16px">You can add more sections and edit their sub-categories any time from ⚙️ Manage Sections.</div>
+        </div>
+
+        <div class="modal-foot" style="justify-content:space-between;align-items:center">
+            <span id="welcome-section-count" style="font-size:12px;color:var(--text-muted)"></span>
+            <button class="btn btn-primary" id="welcome-start-btn" onclick="completeSetup()" disabled style="opacity:0.5;cursor:not-allowed">Get Started →</button>
+        </div>
+    </div>
+</div>
+
+<!-- ======================== ADD / EDIT MODAL ======================== -->
+<div class="overlay hidden" id="add-overlay">
+    <div class="modal">
+        <div class="modal-head">
+            <h3 id="modal-title">Add New Item</h3>
+            <button class="close-btn" onclick="closeAdd()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Title *</label>
+                <input type="text" id="f-title" placeholder="What needs to happen?">
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Section</label>
+                    <select id="f-project" onchange="updateCats()"></select>
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="f-category"></select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Status</label>
+                    <select id="f-status">
+                        <option value="not-started">Not Started</option>
+                        <option value="in-progress">In Progress</option>
+                        <option value="waiting">Waiting on Someone</option>
+                        <option value="follow-up">Follow-Up Needed</option>
+                        <option value="on-hold">On Hold</option>
+                        <option value="completed">Completed</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Priority</label>
+                    <select id="f-priority">
+                        <option value="high">🔴 High</option>
+                        <option value="medium" selected>🟡 Medium</option>
+                        <option value="low">🟢 Low</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Due Date</label>
+                    <input type="date" id="f-due">
+                </div>
+                <div class="form-group">
+                    <label>Stage / Next Step</label>
+                    <input type="text" id="f-stage" placeholder="e.g. Awaiting contract…">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Contact Name</label>
+                    <input type="text" id="f-contact-name" placeholder="Person to reach">
+                </div>
+                <div class="form-group">
+                    <label>Phone / Email</label>
+                    <input type="text" id="f-contact-info" placeholder="555-000-0000">
+                </div>
+            </div>
+
+            <div class="form-group" id="notes-form-section">
+                <label id="f-notes-label">Notes</label>
+                <div id="f-notes-existing" class="notes-existing" style="display:none"></div>
+                <textarea id="f-notes" placeholder="Add a note… (date &amp; time will be saved automatically)"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Photos / Reference Images</label>
+                <div id="image-preview-area" class="image-gallery" style="margin-bottom:6px"></div>
+                <label class="img-upload-label" for="image-file-input">
+                    📷 Add Photo
+                    <input type="file" id="image-file-input" accept="image/*" multiple style="display:none" onchange="handleImageUpload(event)">
+                </label>
+                <div class="img-hint">Photos are saved to the cloud with your account. Images auto-compressed to save space.</div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button class="btn btn-outline" onclick="closeAdd()">Cancel</button>
+            <button class="btn btn-primary" onclick="saveItem()">Save Item</button>
+        </div>
+    </div>
+</div>
+
+<!-- ======================== DETAIL MODAL ======================== -->
+<div class="overlay hidden" id="detail-overlay">
+    <div class="modal wide">
+        <div class="modal-head">
+            <h3 id="det-title">—</h3>
+            <button class="close-btn" onclick="closeDetail()">✕</button>
+        </div>
+        <div class="modal-body" id="det-body"></div>
+        <div class="modal-foot">
+            <button class="btn btn-danger" onclick="deleteViewing()">Delete</button>
+            <button class="btn btn-outline" onclick="editViewing()">Edit</button>
+            <button class="btn btn-primary" onclick="closeDetail()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- ======================== REPORTS MODAL ======================== -->
+<div class="overlay hidden" id="report-overlay">
+    <div class="modal wide">
+        <div class="modal-head">
+            <h3>📊 Run a Report</h3>
+            <button class="close-btn" onclick="closeReports()">✕</button>
+        </div>
+        <div class="modal-body">
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:18px">Choose a quick report below, or build a custom one.</p>
+
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:10px">Quick Reports</div>
+            <div id="quick-reports" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:22px"></div>
+
+            <div style="border-top:1px solid var(--border);padding-top:18px;margin-top:4px">
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:12px">Custom Report</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Section</label>
+                        <select id="r-project">
+                            <option value="all">All Sections</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select id="r-status">
+                            <option value="all">All Statuses</option>
+                            <option value="open">All Open</option>
+                            <option value="not-started">Not Started</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="waiting">Waiting on Someone</option>
+                            <option value="follow-up">Follow-Up Needed</option>
+                            <option value="on-hold">On Hold</option>
+                            <option value="completed">Completed</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Priority</label>
+                        <select id="r-priority">
+                            <option value="all">All Priorities</option>
+                            <option value="high">🔴 High Only</option>
+                            <option value="medium">🟡 Medium Only</option>
+                            <option value="low">🟢 Low Only</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Due Date</label>
+                        <select id="r-due">
+                            <option value="all">Any Date</option>
+                            <option value="overdue">Overdue</option>
+                            <option value="7">Due in Next 7 Days</option>
+                            <option value="30">Due in Next 30 Days</option>
+                            <option value="has-date">Has a Due Date</option>
+                            <option value="no-date">No Due Date Set</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;margin-top:6px">
+                    <button class="btn btn-outline" style="flex:1" onclick="runCustomReport()">Preview Report</button>
+                    <button class="btn btn-primary" style="flex:1" onclick="runCustomReport(true)">🖨️ Print / Save PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================== MANAGE SECTIONS MODAL ======================== -->
+<div class="overlay hidden" id="manage-sections-overlay">
+    <div class="modal">
+        <div class="modal-head">
+            <h3>⚙️ Manage Sections</h3>
+            <button class="close-btn" onclick="closeManageSections()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:10px">Your Sections</div>
+            <div id="manage-sections-list"></div>
+
+            <div style="border-top:1px solid var(--border);padding-top:18px;margin-top:18px">
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:12px">＋ Add a New Section</div>
+                <div class="form-row">
+                    <div class="form-group" style="flex:0 0 90px">
+                        <label>Icon</label>
+                        <input type="text" id="np-icon" placeholder="🏠" maxlength="4" style="font-size:22px;text-align:center;padding:6px">
+                    </div>
+                    <div class="form-group">
+                        <label>Section Name *</label>
+                        <input type="text" id="np-name" placeholder="e.g. Vacation Home, New Business…">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Sub-Categories <span style="font-weight:400;text-transform:none">(optional — comma separated)</span></label>
+                    <input type="text" id="np-cats" placeholder="e.g. Marketing, Finance, Admin, Other">
+                    <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Leave blank and defaults will be used: General, Tasks, Follow-Up, Other</div>
+                </div>
+                <button class="btn btn-primary" onclick="addNewSection()" style="width:100%;margin-top:4px">＋ Add Section</button>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button class="btn btn-outline" onclick="closeManageSections()">Done</button>
+        </div>
+    </div>
+</div>
+
+<!-- ======================== EDIT CATEGORIES MODAL ======================== -->
+<div class="overlay hidden" id="edit-cats-overlay">
+    <div class="modal">
+        <div class="modal-head">
+            <h3 id="edit-cats-title">Edit Categories</h3>
+            <button class="close-btn" onclick="closeEditCats()">✕</button>
+        </div>
+        <div class="modal-body">
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px">
+                Enter one category per line. These appear in the category dropdown when adding tasks to this section.
+            </p>
+            <div class="form-group">
+                <label>Categories (one per line)</label>
+                <textarea id="edit-cats-textarea" style="min-height:160px;font-size:14px;line-height:1.8"></textarea>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button class="btn btn-outline" onclick="closeEditCats()">Cancel</button>
+            <button class="btn btn-primary" id="edit-cats-save-btn" onclick="">Save Categories</button>
+        </div>
+    </div>
+</div>
+
+<!-- ======================== SETTINGS MODAL ======================== -->
+<div class="overlay hidden" id="settings-overlay">
+    <div class="modal">
+        <div class="modal-head">
+            <h3>⚙️ Tracker Settings</h3>
+            <button class="close-btn" onclick="closeSettings()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Tracker Name</label>
+                <input type="text" id="s-name" placeholder="e.g. My Command Center, Sarah's Business Hub" maxlength="60">
+                <div style="font-size:11px;color:var(--text-muted);margin-top:4px">This name appears at the top of your sidebar and on all reports.</div>
+            </div>
+            <div style="border-top:1px solid var(--border);margin:18px 0 16px"></div>
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">To add, rename, or delete sections and edit their sub-categories:</p>
+            <button class="btn btn-outline" style="width:100%" onclick="closeSettings();openManageSections()">⚙️ Open Manage Sections →</button>
+            <div style="border-top:1px solid var(--border);margin:18px 0 16px"></div>
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:10px"><strong>Danger Zone</strong> — this cannot be undone.</p>
+            <button class="btn btn-danger" style="width:100%" onclick="resetAllData()">🗑️ Reset Everything &amp; Start Over</button>
+            <div style="border-top:1px solid var(--border);margin:18px 0 16px"></div>
+            <button class="btn btn-outline" style="width:100%" onclick="signOut()">🚪 Sign Out</button>
+        </div>
+        <div class="modal-foot">
+            <button class="btn btn-outline" onclick="closeSettings()">Cancel</button>
+            <button class="btn btn-primary" onclick="saveSettings()">Save</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== CONFIG ====================
+
+// ==================== SUPABASE INIT ====================
+const SUPABASE_URL = 'https://ixinjlrhakvorxyhaubh.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml4aW5qbHJoYWt2b3J4eWhhdWJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1MTYzMzQsImV4cCI6MjA5NjA5MjMzNH0.bQAM30nnu0a5IPdsxDnij9HiM-DSE88ahPjkJLbCmIQ';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentUser = null;
+
+// ==================== SMART CATEGORY SUGGESTIONS ====================
+// Maps keywords found in a section name → recommended categories.
+// The lookup is additive: multiple keywords can merge their lists.
+const SUGGESTED_CATS_MAP = {
+    personal:   ['Health & Wellness', 'Family', 'Home Goals', 'Finance', 'Self-Care', 'Relationships', 'Hobbies', 'Personal Growth'],
+    business:   ['Marketing', 'Sales', 'Finance', 'Operations', 'Admin', 'Strategy', 'HR', 'Legal', 'Clients'],
+    work:       ['Projects', 'Meetings', 'Deadlines', 'Admin', 'Training', 'Team', 'Reports'],
+    job:        ['Projects', 'Meetings', 'Deadlines', 'Admin', 'Training', 'Reports'],
+    home:       ['Maintenance', 'Renovations', 'Cleaning', 'Decor', 'Garden', 'Budget', 'Utilities'],
+    house:      ['Maintenance', 'Renovations', 'Cleaning', 'Decor', 'Garden', 'Budget', 'Utilities'],
+    health:     ['Medical', 'Fitness', 'Nutrition', 'Mental Health', 'Appointments', 'Medications'],
+    wellness:   ['Fitness', 'Nutrition', 'Mental Health', 'Self-Care', 'Mindfulness', 'Appointments'],
+    fitness:    ['Workouts', 'Nutrition', 'Goals', 'Progress', 'Appointments'],
+    finance:    ['Budget', 'Savings', 'Investments', 'Bills', 'Debt', 'Insurance', 'Taxes'],
+    money:      ['Budget', 'Savings', 'Investments', 'Bills', 'Debt', 'Taxes'],
+    family:     ['Kids', 'Partner', 'Parents', 'Activities', 'School', 'Events', 'Childcare'],
+    kids:       ['School', 'Activities', 'Medical', 'Sports', 'Events', 'Clothing'],
+    travel:     ['Planning', 'Booking', 'Budget', 'Packing', 'Itinerary', 'Documents', 'Accommodations'],
+    side:       ['Clients', 'Marketing', 'Admin', 'Finance', 'Deliverables', 'Ideas'],
+    freelance:  ['Clients', 'Invoices', 'Marketing', 'Admin', 'Deliverables', 'Contracts'],
+    property:   ['Maintenance', 'Renovations', 'Tenants', 'Finance', 'Legal', 'Insurance', 'Utilities'],
+    rental:     ['Tenants', 'Maintenance', 'Finance', 'Legal', 'Marketing', 'Utilities'],
+    school:     ['Assignments', 'Research', 'Study', 'Projects', 'Deadlines', 'Exams'],
+    education:  ['Courses', 'Assignments', 'Research', 'Study', 'Projects', 'Deadlines'],
+    ministry:   ['Outreach', 'Events', 'Volunteers', 'Communications', 'Finances', 'Planning'],
+    church:     ['Outreach', 'Events', 'Volunteers', 'Communications', 'Finances', 'Planning'],
+    nonprofit:  ['Programs', 'Fundraising', 'Volunteers', 'Admin', 'Communications', 'Finance'],
+    creative:   ['Projects', 'Ideas', 'Clients', 'Marketing', 'Admin', 'Portfolio'],
+    shop:       ['Inventory', 'Orders', 'Marketing', 'Finance', 'Customers', 'Shipping'],
+    store:      ['Inventory', 'Orders', 'Marketing', 'Finance', 'Customers', 'Shipping'],
+    ecommerce:  ['Products', 'Orders', 'Marketing', 'Finance', 'Customers', 'Shipping'],
+    real:       ['Listings', 'Clients', 'Closings', 'Marketing', 'Finance', 'Legal'],  // real estate
+    estate:     ['Listings', 'Clients', 'Closings', 'Marketing', 'Finance', 'Legal'],
+};
+
+/** Return an ordered, deduplicated list of suggested categories for a section name. */
+function getSuggestedCats(name) {
+    const lower = name.toLowerCase();
+    const seen = new Set();
+    const result = [];
+    Object.keys(SUGGESTED_CATS_MAP).forEach(keyword => {
+        if (lower.includes(keyword)) {
+            SUGGESTED_CATS_MAP[keyword].forEach(cat => {
+                if (!seen.has(cat)) { seen.add(cat); result.push(cat); }
+            });
+        }
+    });
+    return result;
+}
+
+/**
+ * Returns the right category list for a section name, always ending with "Other".
+ * If the name matches a known keyword, those categories are used.
+ * If nothing matches, falls back to the standard defaults.
+ */
+function getAutoCategories(name) {
+    const suggested = getSuggestedCats(name);
+    const base = suggested.length
+        ? suggested
+        : ['General', 'Tasks', 'Follow-Up'];
+    // Always append Other unless it's already there
+    if (!base.includes('Other')) base.push('Other');
+    return base;
+}
+
+// ==================== All sections are dynamic — no built-in hardcoded projects
+let CATS       = {};   // { sectionKey: ['Cat1','Cat2',...] }
+let PROJ_LABEL = {};   // { sectionKey: '🏠 My Home' }
+let PROJ_ICON  = {};   // { sectionKey: '🏠' }
+
+// Color palette for sections (cycles through)
+const SECTION_COLORS = [
+    { bg: '#EDE7F6', text: '#4527A0' },
+    { bg: '#E3F2FD', text: '#0D47A1' },
+    { bg: '#E0F2F1', text: '#00695C' },
+    { bg: '#FFF3E0', text: '#E65100' },
+    { bg: '#FCE4EC', text: '#880E4F' },
+    { bg: '#F9FBE7', text: '#558B2F' },
+    { bg: '#FFF8E1', text: '#F57F17' },
+    { bg: '#F3E5F5', text: '#6A1B9A' },
+    { bg: '#E8EAF6', text: '#283593' },
+    { bg: '#E1F5FE', text: '#01579B' },
+    { bg: '#FBE9E7', text: '#BF360C' },
+    { bg: '#E8F5E9', text: '#1B5E20' },
+];
+
+const STATUS_LABEL = {
+    'not-started': 'Not Started',
+    'in-progress':  'In Progress',
+    'waiting':      'Waiting on Someone',
+    'follow-up':    'Follow-Up Needed',
+    'on-hold':      'On Hold',
+    'completed':    'Completed'
+};
+
+// ==================== STATE ====================
+
+let items         = [];
+let sections      = []; // [{ key, name, icon, cats, colorIdx }]
+let trackerName   = '';  // user's name, e.g. "Sarah"
+let view            = 'dashboard';
+let filt            = 'all';
+let completedFilter = 'all'; // 'all' | '30' | '90' | 'year'
+let editId          = null;
+let viewId        = null;
+let pendingImages = [];
+
+// ==================== WELCOME SETUP STATE ====================
+
+let welcomeSections = []; // staging area for setup flow
+
+// ==================== PERSISTENCE (Supabase) ====================
+
+async function load() {
+    if (!currentUser) return;
+    const { data, error } = await sb
+        .from('user_data')
+        .select('*')
+        .eq('user_id', currentUser.id)
+        .single();
+
+    if (error && error.code !== 'PGRST116') {
+        console.error('Load error:', error);
+        return;
+    }
+
+    if (data) {
+        trackerName = data.tracker_name || '';
+        try { sections = data.sections || []; } catch(e) { sections = []; }
+        sections.forEach(s => mergeSectionIntoConfig(s));
+
+        try {
+            items = data.items || [];
+            items = items.map(item => {
+                if (!item.notesList) {
+                    item.notesList = [];
+                    if (item.notes && typeof item.notes === 'string' && item.notes.trim()) {
+                        item.notesList = [{ text: item.notes.trim(), timestamp: item.createdAt || new Date().toISOString() }];
+                    }
+                }
+                if (!item.images) item.images = [];
+                return item;
+            });
+        } catch(e) { items = []; }
+    }
+}
+
+function mergeSectionIntoConfig(s) {
+    PROJ_LABEL[s.key] = `${s.icon} ${s.name}`;
+    PROJ_ICON[s.key]  = s.icon;
+    CATS[s.key]       = s.cats && s.cats.length ? s.cats : ['General', 'Tasks', 'Follow-Up', 'Other'];
+}
+
+function saveSections() {
+    syncToSupabase();
+}
+
+function save() {
+    updateBadges();
+    syncToSupabase();
+}
+
+async function syncToSupabase() {
+    if (!currentUser) return;
+    const { error } = await sb
+        .from('user_data')
+        .upsert({
+            user_id:      currentUser.id,
+            tracker_name: trackerName,
+            sections:     sections,
+            items:        items,
+            updated_at:   new Date().toISOString()
+        }, { onConflict: 'user_id' });
+    if (error) console.error('Sync error:', error);
+}
+
+function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
+// ==================== SIDEBAR BRANDING ====================
+
+function updateBranding() {
+    const title    = document.getElementById('sidebar-title');
+    const subtitle = document.getElementById('sidebar-subtitle');
+    const pageTitle = document.querySelector('title');
+    if (trackerName) {
+        title.textContent    = `⚡ ${trackerName}`;
+        subtitle.textContent = `Personal Task Tracker`;
+        pageTitle.textContent = trackerName;
+    } else {
+        title.textContent    = '⚡ Command Center';
+        subtitle.textContent = 'Your Project Tracker';
+        pageTitle.textContent = 'My Command Center';
+    }
+}
+
+// ==================== NAVIGATION ====================
+
+function setView(v) {
+    view = v;
+    filt = 'all';
+    document.querySelectorAll('.nav-item').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('onclick') === `setView('${v}')`);
+    });
+    render();
+}
+
+// ==================== RENDER DISPATCHER ====================
+
+function render() {
+    const q   = document.getElementById('search-input').value.toLowerCase().trim();
+    const all = q ? items.filter(i => {
+        const notesText = (i.notesList || []).map(n => n.text).join(' ');
+        return `${i.title} ${notesText} ${i.contactName} ${i.category} ${i.stage}`.toLowerCase().includes(q);
+    }) : [...items];
+
+    // Build titles dynamically
+    const titles = {
+        'dashboard':     'Dashboard',
+        'follow-ups':    'Follow-Ups',
+        'calls':         'Calls to Make',
+        'high-priority': 'High Priority',
+        'completed':     'Completed',
+    };
+    sections.forEach(s => { titles[s.key] = PROJ_LABEL[s.key]; });
+
+    document.getElementById('view-title').textContent = titles[view] || view;
+    const c = document.getElementById('content');
+
+    switch(view) {
+        case 'dashboard':    c.innerHTML = dashboardHTML(all);    break;
+        case 'follow-ups':   c.innerHTML = listHTML(all.filter(i => i.status === 'follow-up'), true); break;
+        case 'calls':        c.innerHTML = callsHTML(all.filter(i => i.contactName && i.status !== 'completed')); break;
+        case 'high-priority':c.innerHTML = listHTML(all.filter(i => i.priority === 'high' && i.status !== 'completed'), true); break;
+        case 'completed':    c.innerHTML = completedHTML(all.filter(i => i.status === 'completed')); break;
+        default:             c.innerHTML = projectHTML(all.filter(i => i.project === view)); break;
+    }
+}
+
+// ==================== DASHBOARD ====================
+
+function dashboardHTML(all) {
+    const today = todayStr();
+    const open  = all.filter(i => i.status !== 'completed');
+    const fu    = all.filter(i => i.status === 'follow-up');
+    const high  = all.filter(i => i.priority === 'high' && i.status !== 'completed');
+    const calls = all.filter(i => i.contactName && i.status !== 'completed');
+    const over  = open.filter(i => i.due && i.due < today);
+    const done  = all.filter(i => i.status === 'completed');
+
+    let html = `<div class="stats-grid">
+        <div class="stat-card" onclick="setView('dashboard')">
+            <div class="s-label">Open Items</div>
+            <div class="s-value">${open.length}</div>
+            <div class="s-sub">across all areas</div>
+        </div>
+        <div class="stat-card red" onclick="setView('high-priority')">
+            <div class="s-label">High Priority</div>
+            <div class="s-value">${high.length}</div>
+            <div class="s-sub">needs attention</div>
+        </div>
+        <div class="stat-card orange" onclick="setView('follow-ups')">
+            <div class="s-label">Follow-Ups</div>
+            <div class="s-value">${fu.length}</div>
+            <div class="s-sub">waiting on you</div>
+        </div>
+        <div class="stat-card blue" onclick="setView('calls')">
+            <div class="s-label">Calls to Make</div>
+            <div class="s-value">${calls.length}</div>
+            <div class="s-sub">contacts pending</div>
+        </div>
+        ${over.length ? `<div class="stat-card red">
+            <div class="s-label">Overdue</div>
+            <div class="s-value">${over.length}</div>
+            <div class="s-sub">past due date</div>
+        </div>` : ''}
+        <div class="stat-card green" onclick="setView('completed')">
+            <div class="s-label">Completed</div>
+            <div class="s-value">${done.length}</div>
+            <div class="s-sub">all time</div>
+        </div>
+    </div>`;
+
+    if (!sections.length) {
+        html += `<div class="empty-state">
+            <div class="e-icon">🗂️</div>
+            <p>No sections yet.<br><br>
+            <span class="empty-link" onclick="openManageSections()">＋ Add your first section</span> to start tracking tasks.</p>
+        </div>`;
+        return html;
+    }
+
+    // Section summaries
+    sections.forEach(s => {
+        const pAll  = all.filter(i => i.project === s.key);
+        const pOpen = pAll.filter(i => i.status !== 'completed');
+        const pDone = pAll.filter(i => i.status === 'completed');
+        const pct   = pAll.length ? Math.round(pDone.length / pAll.length * 100) : 0;
+        const urgent = pOpen.filter(i => i.priority === 'high' || i.status === 'follow-up');
+        const show   = pOpen.slice(0, 3);
+
+        html += `<div class="proj-group">
+            <div class="proj-group-head" onclick="setView('${s.key}')">
+                <span style="font-size:18px">${PROJ_ICON[s.key]}</span>
+                <h3>${PROJ_LABEL[s.key]}</h3>
+                <span style="font-size:12px;color:var(--text-muted)">${pOpen.length} open</span>
+                ${urgent.length ? `<span class="tag s-follow-up">${urgent.length} urgent</span>` : ''}
+                <span style="font-size:18px;color:var(--text-muted);margin-left:4px">›</span>
+            </div>
+            <div class="proj-group-body">
+                ${pAll.length ? `
+                    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+                    <div class="prog-label">${pct}% complete · ${pDone.length} of ${pAll.length} done</div>
+                ` : ''}
+                <div class="task-list">
+                    ${show.length
+                        ? show.map(i => taskCardHTML(i, true)).join('')
+                        : `<div class="empty-state" style="padding:20px">
+                               <p>No open items · <span class="empty-link" onclick="event.stopPropagation();view='${s.key}';openAdd()">Add one +</span></p>
+                           </div>`}
+                </div>
+                ${pOpen.length > 3
+                    ? `<div style="text-align:center;margin-top:10px">
+                           <span class="empty-link" onclick="setView('${s.key}')">View all ${pOpen.length} open items →</span>
+                       </div>` : ''}
+            </div>
+        </div>`;
+    });
+
+    return html;
+}
+
+// ==================== SECTION VIEW ====================
+
+function projectHTML(projItems) {
+    const open = projItems.filter(i => i.status !== 'completed');
+    const done = projItems.filter(i => i.status === 'completed');
+
+    let visible = projItems;
+    if (filt === 'open')    visible = open;
+    else if (filt !== 'all') visible = projItems.filter(i => i.status === filt);
+
+    const filterChips = ['all','open','not-started','in-progress','waiting','follow-up','on-hold','completed'];
+    const chipLabel   = {
+        'all':'All','open':'Open','not-started':'Not Started','in-progress':'In Progress',
+        'waiting':'Waiting','follow-up':'Follow-Up','on-hold':'On Hold','completed':'Completed'
+    };
+
+    return `
+        <div class="filter-bar">
+            <span class="filter-label">Show:</span>
+            ${filterChips.map(s => `<span class="chip ${filt===s?'active':''}" onclick="filt='${s}';render()">${chipLabel[s]}</span>`).join('')}
+        </div>
+        <div class="task-list">
+            ${visible.length
+                ? visible.map(i => taskCardHTML(i, false)).join('')
+                : `<div class="empty-state"><div class="e-icon">📋</div><p>Nothing matches. <span class="empty-link" onclick="openAdd()">Add an item +</span></p></div>`}
+        </div>`;
+}
+
+// ==================== GENERIC LIST ====================
+
+function listHTML(its, showProject) {
+    if (!its.length) return `<div class="empty-state"><div class="e-icon">✨</div><p>Nothing here right now — great!</p></div>`;
+    return `<div class="task-list">${its.map(i => taskCardHTML(i, showProject)).join('')}</div>`;
+}
+
+// ==================== COMPLETED VIEW ====================
+
+function completedHTML(its) {
+    // Determine cutoff date based on selected filter
+    function getCutoff() {
+        const now = new Date();
+        if (completedFilter === '30')   { const d = new Date(now); d.setDate(d.getDate() - 30); return d; }
+        if (completedFilter === '90')   { const d = new Date(now); d.setDate(d.getDate() - 90); return d; }
+        if (completedFilter === 'year') { return new Date(now.getFullYear(), 0, 1); }
+        return null; // 'all'
+    }
+
+    function getCompletedDate(item) {
+        // completedAt is the gold standard; fall back to updatedAt for pre-existing items
+        return item.completedAt || item.updatedAt || null;
+    }
+
+    const cutoff   = getCutoff();
+    const filtered = cutoff
+        ? its.filter(i => { const d = getCompletedDate(i); return d && new Date(d) >= cutoff; })
+        : its;
+
+    // Count how many have timestamps (for the "All Time" label nuance)
+    const timestamped = its.filter(i => getCompletedDate(i)).length;
+
+    const chips = [
+        { key: 'all',  label: 'All Time'      },
+        { key: '30',   label: 'Last 30 Days'  },
+        { key: '90',   label: 'Last 90 Days'  },
+        { key: 'year', label: 'This Year'     },
+    ];
+
+    const filterBar = `
+        <div class="filter-bar" style="align-items:center">
+            <span class="filter-label">Show:</span>
+            ${chips.map(c => `
+                <span class="chip ${completedFilter===c.key?'active':''}"
+                      onclick="completedFilter='${c.key}';render()">${c.label}</span>
+            `).join('')}
+            <span style="margin-left:auto;font-size:12px;color:var(--text-muted)">
+                ${filtered.length} task${filtered.length !== 1 ? 's' : ''}
+                ${completedFilter !== 'all' ? ` completed` : ''}
+            </span>
+        </div>`;
+
+    if (!filtered.length) {
+        const msg = completedFilter === 'all'
+            ? 'No completed tasks yet — keep going!'
+            : 'No tasks were completed in this time period.';
+        return filterBar + `<div class="empty-state"><div class="e-icon">✅</div><p>${msg}</p></div>`;
+    }
+
+    return filterBar + `<div class="task-list">${filtered.map(i => taskCardHTML(i, true)).join('')}</div>`;
+}
+
+// ==================== CALLS VIEW ====================
+
+function callsHTML(its) {
+    if (!its.length) return `<div class="empty-state"><div class="e-icon">📞</div><p>No pending calls — you're all caught up!</p></div>`;
+
+    return its.map(i => {
+        const latestNote = i.notesList && i.notesList.length ? i.notesList[i.notesList.length - 1].text : null;
+        return `
+        <div class="call-card" onclick="openDetail('${i.id}')">
+            <div class="call-avatar">📞</div>
+            <div class="call-info">
+                <div class="call-name">${esc(i.contactName)}</div>
+                <div class="call-context">Re: ${esc(i.title)} · ${PROJ_LABEL[i.project] || i.project}</div>
+                ${latestNote ? `<div class="call-context" style="margin-top:2px">${esc(latestNote.slice(0,90))}${latestNote.length>90?'…':''}</div>` : ''}
+            </div>
+            ${i.contactInfo ? `<div class="call-phone">${esc(i.contactInfo)}</div>` : ''}
+        </div>
+    `;
+    }).join('');
+}
+
+// ==================== TASK CARD =====================
+
+function taskCardHTML(item, showProj) {
+    const today    = todayStr();
+    const tomorrow = tomorrowStr();
+    let dueClass = 'due-tag', dueText = '';
+
+    if (item.due) {
+        if (item.due < today) {
+            dueClass = 'due-tag due-overdue';
+            dueText  = `⚠️ Overdue: ${fmtDate(item.due)}`;
+        } else if (item.due === today) {
+            dueClass = 'due-tag due-today';
+            dueText  = `🔥 Due Today`;
+        } else if (item.due === tomorrow) {
+            dueClass = 'due-tag due-soon';
+            dueText  = `⏰ Due Tomorrow`;
+        } else {
+            dueText = `📅 ${fmtDate(item.due)}`;
+        }
+    }
+
+    return `
+    <div class="task-card p-${item.priority} ${item.status==='completed'?'is-done':''}"
+         onclick="openDetail('${item.id}')">
+        <div class="task-row">
+            <div class="check-box ${item.status==='completed'?'done':''}"
+                 onclick="event.stopPropagation();toggleDone('${item.id}')">${item.status==='completed'?'✓':''}</div>
+            <div class="task-body">
+                <div class="task-title">${esc(item.title)}</div>
+                <div class="task-meta">
+                    <span class="tag s-${item.status}">${STATUS_LABEL[item.status]}</span>
+                    ${item.priority!=='medium' ? `<span class="tag p-${item.priority}-tag">${item.priority==='high'?'🔴 High':'🟢 Low'}</span>` : ''}
+                    ${showProj ? projTagHTML(item.project) : ''}
+                    ${item.category ? `<span style="font-size:11px;color:var(--text-muted)">${esc(item.category)}</span>` : ''}
+                    ${dueText ? `<span class="${dueClass}">${dueText}</span>` : ''}
+                    ${item.contactName ? `<span class="contact-tag">📞 ${esc(item.contactName)}</span>` : ''}
+                    ${item.stage ? `<span style="font-size:11px;color:var(--blue);font-style:italic">→ ${esc(item.stage)}</span>` : ''}
+                    ${item.images && item.images.length ? `<span style="font-size:11px;color:var(--text-muted)">📷 ${item.images.length} photo${item.images.length !== 1 ? 's' : ''}</span>` : ''}
+                </div>
+                ${item.notesList && item.notesList.length ? `<div class="task-notes-preview">${esc(item.notesList[item.notesList.length - 1].text)}</div>` : ''}
+            </div>
+            <div class="task-actions" onclick="event.stopPropagation()">
+                <button class="icon-btn" onclick="editItem('${item.id}')" title="Edit">✏️</button>
+                <button class="icon-btn del" onclick="deleteItem('${item.id}')" title="Delete">🗑️</button>
+            </div>
+        </div>
+    </div>`;
+}
+
+// ==================== ADD / EDIT MODAL ====================
+
+function openAdd() {
+    // Must have at least one section
+    if (!sections.length) {
+        openManageSections();
+        return;
+    }
+
+    editId = null;
+    clearForm();
+    // Pre-select current section view if applicable
+    if (sections.some(s => s.key === view)) {
+        document.getElementById('f-project').value = view;
+    }
+    updateCats();
+    document.getElementById('modal-title').textContent = 'Add New Item';
+    document.getElementById('add-overlay').classList.remove('hidden');
+    setTimeout(() => document.getElementById('f-title').focus(), 50);
+}
+
+function closeAdd() {
+    document.getElementById('add-overlay').classList.add('hidden');
+    editId = null;
+}
+
+function clearForm() {
+    ['f-title','f-stage','f-due','f-contact-name','f-contact-info','f-notes'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.value = ''; el.classList.remove('input-error'); }
+    });
+    // Select first available section
+    const sel = document.getElementById('f-project');
+    if (sel && sel.options.length > 0) sel.selectedIndex = 0;
+    document.getElementById('f-status').value   = 'not-started';
+    document.getElementById('f-priority').value = 'medium';
+    // Reset notes section
+    const existing = document.getElementById('f-notes-existing');
+    existing.style.display = 'none';
+    existing.innerHTML = '';
+    document.getElementById('f-notes-label').textContent = 'Notes';
+    document.getElementById('f-notes').placeholder = 'Add a note… (date & time will be saved automatically)';
+    // Reset image section
+    pendingImages = [];
+    renderImagePreviews();
+}
+
+function updateCats() {
+    const proj = document.getElementById('f-project').value;
+    const cats = CATS[proj] || [];
+    document.getElementById('f-category').innerHTML =
+        '<option value="">— Select Category —</option>' +
+        cats.map(c => `<option value="${c}">${c}</option>`).join('');
+}
+
+function saveItem() {
+    const title = document.getElementById('f-title').value.trim();
+    if (!title) {
+        document.getElementById('f-title').classList.add('input-error');
+        document.getElementById('f-title').focus();
+        return;
+    }
+    document.getElementById('f-title').classList.remove('input-error');
+
+    const newNoteText = document.getElementById('f-notes').value.trim();
+    let notesList = [];
+    if (editId) {
+        const existing = items.find(i => i.id === editId);
+        notesList = existing?.notesList ? [...existing.notesList] : [];
+    }
+    if (newNoteText) {
+        notesList.push({ text: newNoteText, timestamp: new Date().toISOString() });
+    }
+
+    // Merge images
+    let images = [];
+    if (editId) {
+        const existing = items.find(i => i.id === editId);
+        images = existing?.images ? [...existing.images] : [];
+    }
+    images = [...images, ...pendingImages];
+
+    const newStatus     = document.getElementById('f-status').value;
+    const prevItem      = editId ? items.find(i => i.id === editId) : null;
+    const prevStatus    = prevItem?.status || '';
+    let   completedAt   = prevItem?.completedAt || null;
+    if (newStatus === 'completed' && prevStatus !== 'completed') {
+        completedAt = new Date().toISOString(); // task just became completed
+    } else if (newStatus !== 'completed') {
+        completedAt = null; // task was un-completed
+    }
+
+    const obj = {
+        id:          editId || uid(),
+        title,
+        project:     document.getElementById('f-project').value,
+        category:    document.getElementById('f-category').value,
+        status:      newStatus,
+        priority:    document.getElementById('f-priority').value,
+        due:         document.getElementById('f-due').value,
+        stage:       document.getElementById('f-stage').value.trim(),
+        contactName: document.getElementById('f-contact-name').value.trim(),
+        contactInfo: document.getElementById('f-contact-info').value.trim(),
+        notesList,
+        notes:       notesList.map(n => n.text).join('\n\n'),
+        images,
+        createdAt:   prevItem?.createdAt || new Date().toISOString(),
+        completedAt,
+        updatedAt:   new Date().toISOString()
+    };
+
+    if (editId) {
+        const idx = items.findIndex(i => i.id === editId);
+        if (idx !== -1) items[idx] = obj;
+    } else {
+        items.unshift(obj);
+    }
+
+    save();
+    closeAdd();
+    render();
+}
+
+// ==================== DETAIL MODAL ====================
+
+function openDetail(id) {
+    viewId = id;
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+
+    const today = todayStr();
+    const overdue = item.due && item.due < today && item.status !== 'completed';
+
+    document.getElementById('det-title').textContent = item.title;
+    document.getElementById('det-body').innerHTML = `
+        ${overdue ? `<div class="overdue-banner">⚠️ This item is overdue (was due ${fmtDate(item.due)})</div>` : ''}
+        <div class="detail-grid">
+            <div class="detail-field"><div class="d-label">Section</div><div class="d-value">${PROJ_LABEL[item.project] || item.project}</div></div>
+            <div class="detail-field"><div class="d-label">Category</div><div class="d-value">${item.category || '—'}</div></div>
+            <div class="detail-field"><div class="d-label">Status</div><div class="d-value"><span class="tag s-${item.status}">${STATUS_LABEL[item.status]}</span></div></div>
+            <div class="detail-field"><div class="d-label">Priority</div><div class="d-value"><span class="tag p-${item.priority}-tag">${item.priority==='high'?'🔴 High':item.priority==='low'?'🟢 Low':'🟡 Medium'}</span></div></div>
+            <div class="detail-field"><div class="d-label">Due Date</div><div class="d-value ${overdue?'due-overdue':''}">${item.due?fmtDate(item.due):'—'}</div></div>
+            <div class="detail-field"><div class="d-label">Stage / Next Step</div><div class="d-value">${item.stage?esc(item.stage):'—'}</div></div>
+            <div class="detail-field"><div class="d-label">Added</div><div class="d-value">${fmtDate(item.createdAt?.split('T')[0])}</div></div>
+            <div class="detail-field"><div class="d-label">Last Updated</div><div class="d-value">${fmtDate(item.updatedAt?.split('T')[0])}</div></div>
+        </div>
+
+        ${item.contactName ? `
+        <div class="contact-box">
+            <span style="font-size:26px">📞</span>
+            <div>
+                <div style="font-weight:700;font-size:15px">${esc(item.contactName)}</div>
+                ${item.contactInfo ? `<div style="color:var(--blue);font-size:13px;margin-top:3px">${esc(item.contactInfo)}</div>` : ''}
+            </div>
+        </div>` : ''}
+
+        ${item.images && item.images.length ? `
+        <div style="margin-bottom:18px">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:8px">
+                Photos & Reference Images (${item.images.length})
+            </div>
+            <div class="image-gallery">
+                ${item.images.map((img, idx) => `
+                    <div class="img-thumb-wrap">
+                        <img src="${img.data}" class="img-thumb"
+                             onclick="viewImageFullsize('${item.id}', ${idx})"
+                             title="Click to view full size · ${esc(img.name)}">
+                        <button class="img-remove-btn" onclick="removeImageFromItem('${item.id}', ${idx})" title="Remove photo">✕</button>
+                    </div>
+                `).join('')}
+            </div>
+        </div>` : ''}
+
+        <div style="margin-bottom:16px">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:6px">
+                Notes${item.notesList && item.notesList.length > 1 ? ` (${item.notesList.length})` : ''}
+            </div>
+            ${item.notesList && item.notesList.length ? `
+            <div class="notes-box">
+                ${item.notesList.map((n, i) => ({n, origIdx: i})).reverse().map(({n, origIdx}) => `
+                    <div class="note-entry" id="note-entry-${item.id}-${origIdx}">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px">
+                            <div class="note-timestamp">📅 ${fmtDateTime(n.timestamp)}</div>
+                            <div style="display:flex;gap:2px">
+                                <button onclick="editNote('${item.id}', ${origIdx})" style="background:none;border:none;cursor:pointer;font-size:13px;padding:2px 5px;border-radius:4px;color:var(--text-muted);transition:color 0.15s" title="Edit note" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-muted)'">✏️</button>
+                                <button onclick="deleteNote('${item.id}', ${origIdx})" style="background:none;border:none;cursor:pointer;font-size:13px;padding:2px 5px;border-radius:4px;color:var(--text-muted);transition:color 0.15s" title="Delete note" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--text-muted)'">🗑️</button>
+                            </div>
+                        </div>
+                        <div class="note-text">${esc(n.text)}</div>
+                    </div>
+                `).join('')}
+            </div>` : ''}
+            <div class="add-note-area" style="${item.notesList && item.notesList.length ? '' : 'border-top:none;padding-top:0;margin-top:0'}">
+                <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--text-muted);margin-bottom:6px">
+                    ${item.notesList && item.notesList.length ? 'Add Another Note' : 'Add a Note'}
+                </div>
+                <textarea id="det-new-note" placeholder="Type your note here… it will be saved with today's date and time." style="width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;resize:vertical;min-height:68px;outline:none;color:var(--text);background:var(--surface);transition:border-color 0.15s;box-sizing:border-box;line-height:1.5" onfocus="this.style.borderColor='var(--primary)'" onblur="this.style.borderColor='var(--border)'"></textarea>
+                <button class="btn btn-outline" style="margin-top:8px" onclick="addNoteToItem('${item.id}')">＋ Save Note</button>
+            </div>
+        </div>
+
+        <div style="display:flex;gap:8px">
+            <button class="btn btn-outline" style="flex:1" onclick="toggleDone('${item.id}');closeDetail();render()">
+                ${item.status==='completed' ? '↩️ Mark Incomplete' : '✅ Mark Complete'}
+            </button>
+        </div>
+    `;
+
+    document.getElementById('detail-overlay').classList.remove('hidden');
+}
+
+function closeDetail() {
+    document.getElementById('detail-overlay').classList.add('hidden');
+    viewId = null;
+}
+
+function editViewing() {
+    if (!viewId) return;
+    closeDetail();
+    editItem(viewId);
+}
+
+function deleteViewing() {
+    if (!viewId) return;
+    if (confirm('Delete this item? This cannot be undone.')) {
+        items = items.filter(i => i.id !== viewId);
+        save();
+        closeDetail();
+        render();
+    }
+}
+
+// ==================== NOTE EDITING ====================
+
+function deleteNote(itemId, noteIdx) {
+    if (!confirm('Delete this note? This cannot be undone.')) return;
+    const item = items.find(i => i.id === itemId);
+    if (!item || !item.notesList) return;
+    item.notesList.splice(noteIdx, 1);
+    item.notes = item.notesList.map(n => n.text).join('\n\n');
+    item.updatedAt = new Date().toISOString();
+    save();
+    openDetail(itemId);
+}
+
+function editNote(itemId, noteIdx) {
+    const item = items.find(i => i.id === itemId);
+    if (!item || !item.notesList) return;
+    const note = item.notesList[noteIdx];
+    const entryEl = document.getElementById(`note-entry-${itemId}-${noteIdx}`);
+    if (!entryEl) return;
+    entryEl.innerHTML = `
+        <div class="note-timestamp">📅 ${fmtDateTime(note.timestamp)}</div>
+        <textarea id="edit-note-ta-${noteIdx}" style="width:100%;padding:9px 12px;border:1.5px solid var(--primary);border-radius:8px;font-size:13px;font-family:inherit;resize:vertical;min-height:68px;outline:none;color:var(--text);background:var(--surface);margin-top:6px;box-sizing:border-box;line-height:1.5">${note.text}</textarea>
+        <div style="display:flex;gap:6px;margin-top:6px">
+            <button class="btn btn-primary" style="padding:5px 14px;font-size:12px" onclick="saveNoteEdit('${itemId}', ${noteIdx})">Save</button>
+            <button class="btn btn-outline" style="padding:5px 14px;font-size:12px" onclick="openDetail('${itemId}')">Cancel</button>
+        </div>
+    `;
+    document.getElementById(`edit-note-ta-${noteIdx}`).focus();
+}
+
+function saveNoteEdit(itemId, noteIdx) {
+    const item = items.find(i => i.id === itemId);
+    if (!item || !item.notesList) return;
+    const ta = document.getElementById(`edit-note-ta-${noteIdx}`);
+    if (!ta) return;
+    const newText = ta.value.trim();
+    if (!newText) { ta.style.borderColor = 'var(--red)'; return; }
+    item.notesList[noteIdx].text = newText;
+    item.notes = item.notesList.map(n => n.text).join('\n\n');
+    item.updatedAt = new Date().toISOString();
+    save();
+    openDetail(itemId);
+}
+
+function addNoteToItem(id) {
+    const textarea = document.getElementById('det-new-note');
+    const text = textarea ? textarea.value.trim() : '';
+    if (!text) {
+        if (textarea) { textarea.style.borderColor = 'var(--red)'; setTimeout(() => textarea.style.borderColor = 'var(--border)', 1500); }
+        return;
+    }
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+
+    if (!item.notesList) item.notesList = [];
+    item.notesList.push({ text, timestamp: new Date().toISOString() });
+    item.notes = item.notesList.map(n => n.text).join('\n\n');
+    item.updatedAt = new Date().toISOString();
+
+    save();
+    openDetail(id);
+}
+
+// ==================== ACTIONS ====================
+
+function editItem(id) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    editId = id;
+
+    document.getElementById('modal-title').textContent = 'Edit Item';
+    document.getElementById('f-title').value        = item.title;
+
+    // Ensure the section still exists (might have been deleted)
+    const sel = document.getElementById('f-project');
+    const optionExists = Array.from(sel.options).some(o => o.value === item.project);
+    if (optionExists) sel.value = item.project;
+    else if (sel.options.length > 0) sel.selectedIndex = 0;
+
+    updateCats();
+    document.getElementById('f-category').value     = item.category || '';
+    document.getElementById('f-status').value       = item.status;
+    document.getElementById('f-priority').value     = item.priority;
+    document.getElementById('f-due').value          = item.due || '';
+    document.getElementById('f-stage').value        = item.stage || '';
+    document.getElementById('f-contact-name').value = item.contactName || '';
+    document.getElementById('f-contact-info').value = item.contactInfo || '';
+    document.getElementById('f-notes').value = '';
+
+    const notesExisting = document.getElementById('f-notes-existing');
+    if (item.notesList && item.notesList.length) {
+        notesExisting.style.display = 'block';
+        notesExisting.innerHTML = [...item.notesList].reverse().map(n => `
+            <div class="note-entry">
+                <div class="note-timestamp">📅 ${fmtDateTime(n.timestamp)}</div>
+                <div class="note-text">${esc(n.text)}</div>
+            </div>
+        `).join('');
+        document.getElementById('f-notes-label').textContent = 'Add Another Note';
+        document.getElementById('f-notes').placeholder = 'Add another note… (date & time will be saved automatically)';
+    } else {
+        notesExisting.style.display = 'none';
+        notesExisting.innerHTML = '';
+        document.getElementById('f-notes-label').textContent = 'Notes';
+        document.getElementById('f-notes').placeholder = 'Add a note… (date & time will be saved automatically)';
+    }
+
+    pendingImages = item.images ? item.images.map(img => ({...img})) : [];
+    renderImagePreviews();
+
+    document.getElementById('add-overlay').classList.remove('hidden');
+    setTimeout(() => document.getElementById('f-title').focus(), 50);
+}
+
+function deleteItem(id) {
+    if (confirm('Delete this item?')) {
+        items = items.filter(i => i.id !== id);
+        save();
+        render();
+    }
+}
+
+function toggleDone(id) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    if (item.status === 'completed') {
+        item.status      = 'not-started';
+        item.completedAt = null;
+    } else {
+        item.status      = 'completed';
+        item.completedAt = new Date().toISOString();
+    }
+    item.updatedAt = new Date().toISOString();
+    save();
+    render();
+}
+
+// ==================== REPORTS ====================
+
+function openReports() {
+    // Build quick reports dynamically from current sections
+    const quickReports = [
+        { label: '🔴 All High Priority',  fn: () => buildReport('All High Priority Items',   items.filter(i => i.priority==='high' && i.status!=='completed')) },
+        { label: '🔔 All Follow-Ups',     fn: () => buildReport('All Follow-Up Items',       items.filter(i => i.status==='follow-up')) },
+        { label: '📞 Calls to Make',      fn: () => buildReport('Calls to Make',             items.filter(i => i.contactName && i.status!=='completed')) },
+        { label: '⚠️ Overdue Items',      fn: () => buildReport('Overdue Items',             items.filter(i => i.due && i.due<todayStr() && i.status!=='completed')) },
+        { label: '📅 Due Next 7 Days',    fn: () => buildReport('Due in the Next 7 Days',    dueIn(7)) },
+        { label: '📅 Due Next 30 Days',   fn: () => buildReport('Due in the Next 30 Days',   dueIn(30)) },
+        { label: '✅ All Completed',       fn: () => buildReport('All Completed Items',       items.filter(i => i.status==='completed')) },
+        { label: '📋 All Open Items',     fn: () => buildReport('All Open Items',            items.filter(i => i.status!=='completed')) },
+        ...sections.map(s => ({
+            label: `${s.icon} ${s.name} – Open`,
+            fn: () => buildReport(`${s.name} – Open Items`, items.filter(i => i.project === s.key && i.status !== 'completed'))
+        }))
+    ];
+
+    const grid = document.getElementById('quick-reports');
+    grid.innerHTML = quickReports.map((r, idx) => `
+        <button class="btn btn-outline" style="text-align:left;padding:10px 14px;font-size:13px" data-idx="${idx}">${r.label}</button>
+    `).join('');
+    grid.querySelectorAll('button[data-idx]').forEach((btn, idx) => {
+        btn.onclick = () => quickReports[idx].fn();
+    });
+
+    // Populate r-project dropdown
+    const rProj = document.getElementById('r-project');
+    rProj.innerHTML = '<option value="all">All Sections</option>' +
+        sections.map(s => `<option value="${s.key}">${s.icon} ${s.name}</option>`).join('');
+
+    document.getElementById('report-overlay').classList.remove('hidden');
+}
+
+function closeReports() {
+    document.getElementById('report-overlay').classList.add('hidden');
+}
+
+function dueIn(days) {
+    const today = todayStr();
+    const end   = new Date(); end.setDate(end.getDate() + days);
+    const endStr = end.toISOString().split('T')[0];
+    return items.filter(i => i.due && i.due >= today && i.due <= endStr && i.status !== 'completed');
+}
+
+function runCustomReport(print = false) {
+    const proj   = document.getElementById('r-project').value;
+    const status = document.getElementById('r-status').value;
+    const pri    = document.getElementById('r-priority').value;
+    const due    = document.getElementById('r-due').value;
+    const today  = todayStr();
+    const end7   = new Date(); end7.setDate(end7.getDate()+7);   const end7s = end7.toISOString().split('T')[0];
+    const end30  = new Date(); end30.setDate(end30.getDate()+30); const end30s = end30.toISOString().split('T')[0];
+
+    let result = [...items];
+
+    if (proj   !== 'all')  result = result.filter(i => i.project === proj);
+    if (status === 'open') result = result.filter(i => i.status !== 'completed');
+    else if (status !== 'all') result = result.filter(i => i.status === status);
+    if (pri !== 'all')     result = result.filter(i => i.priority === pri);
+    if (due === 'overdue') result = result.filter(i => i.due && i.due < today && i.status !== 'completed');
+    else if (due === '7')  result = result.filter(i => i.due && i.due >= today && i.due <= end7s);
+    else if (due === '30') result = result.filter(i => i.due && i.due >= today && i.due <= end30s);
+    else if (due === 'has-date') result = result.filter(i => i.due);
+    else if (due === 'no-date')  result = result.filter(i => !i.due);
+
+    const projLabel   = proj==='all' ? 'All Sections' : (PROJ_LABEL[proj] || proj);
+    const statusLabel = status==='all' ? 'All Statuses' : status==='open' ? 'All Open' : STATUS_LABEL[status];
+    const priLabel    = pri==='all' ? 'All Priorities' : pri.charAt(0).toUpperCase()+pri.slice(1)+' Priority';
+    const dueLabels   = {'all':'Any Date','overdue':'Overdue','7':'Next 7 Days','30':'Next 30 Days','has-date':'Has Due Date','no-date':'No Due Date'};
+    const title = `Custom Report: ${projLabel} · ${statusLabel} · ${priLabel} · ${dueLabels[due]}`;
+
+    buildReport(title, result, print);
+}
+
+function buildReport(title, data, autoPrint = false) {
+    const today = todayStr();
+    const now   = new Date().toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'});
+    const ownerLabel = trackerName || 'Command Center';
+
+    const byProject = {};
+    data.forEach(i => {
+        if (!byProject[i.project]) byProject[i.project] = [];
+        byProject[i.project].push(i);
+    });
+
+    const rowsHTML = (its) => its.map(i => {
+        const overdue = i.due && i.due < today && i.status !== 'completed';
+        return `
+        <tr>
+            <td style="font-weight:600;padding:8px 10px;border-bottom:1px solid #eee">${i.title}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #eee">${STATUS_LABEL[i.status]||i.status}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #eee;color:${i.priority==='high'?'#C62828':i.priority==='low'?'#2E7D32':'#555'}">${i.priority.charAt(0).toUpperCase()+i.priority.slice(1)}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #eee;color:${overdue?'#C62828':'inherit'}">${i.due?fmtDate(i.due)+(overdue?' ⚠️ Overdue':''):'—'}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #eee">${i.category||'—'}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #eee">${i.contactName||'—'}${i.contactInfo?' · '+i.contactInfo:''}</td>
+            <td style="padding:8px 10px;border-bottom:1px solid #eee;font-size:12px;color:#666;max-width:200px">${i.stage||'—'}</td>
+        </tr>
+        ${i.notesList && i.notesList.length ? `<tr><td colspan="7" style="padding:4px 10px 10px 10px;border-bottom:1px solid #eee;font-size:12px;color:#777;background:#FAFAFA">${i.notesList.map(n=>`<em><strong>${fmtDateTime(n.timestamp)}:</strong> ${n.text}</em>`).join('<br>')}</td></tr>` : ''}
+        ${i.images && i.images.length ? `<tr><td colspan="7" style="padding:8px 10px 14px;border-bottom:2px solid #ddd;background:#F9F6FF">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#888;margin-bottom:8px">📷 Reference Photos (${i.images.length})</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+                ${i.images.map(img=>`<img src="${img.data}" style="width:130px;height:130px;object-fit:cover;border-radius:6px;border:1px solid #ddd" title="${esc(img.name)}">`).join('')}
+            </div>
+        </td></tr>` : ''}
+        `;
+    }).join('');
+
+    const sectionsHTML = Object.keys(byProject).length > 1
+        ? Object.keys(byProject).map(proj => `
+            <h3 style="margin:24px 0 8px;color:#3D2A8A;font-size:15px">${PROJ_LABEL[proj]||proj} <span style="font-weight:400;font-size:13px;color:#888">(${byProject[proj].length} item${byProject[proj].length!==1?'s':''})</span></h3>
+            <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px">
+                <thead><tr style="background:#F0EDF8;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#555">
+                    <th style="padding:8px 10px;text-align:left">Item</th><th style="padding:8px 10px;text-align:left">Status</th>
+                    <th style="padding:8px 10px;text-align:left">Priority</th><th style="padding:8px 10px;text-align:left">Due Date</th>
+                    <th style="padding:8px 10px;text-align:left">Category</th><th style="padding:8px 10px;text-align:left">Contact</th>
+                    <th style="padding:8px 10px;text-align:left">Stage / Next Step</th>
+                </tr></thead>
+                <tbody>${rowsHTML(byProject[proj])}</tbody>
+            </table>`).join('')
+        : `<table style="width:100%;border-collapse:collapse;font-size:13px">
+                <thead><tr style="background:#F0EDF8;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#555">
+                    <th style="padding:8px 10px;text-align:left">Item</th><th style="padding:8px 10px;text-align:left">Status</th>
+                    <th style="padding:8px 10px;text-align:left">Priority</th><th style="padding:8px 10px;text-align:left">Due Date</th>
+                    <th style="padding:8px 10px;text-align:left">Category</th><th style="padding:8px 10px;text-align:left">Contact</th>
+                    <th style="padding:8px 10px;text-align:left">Stage / Next Step</th>
+                </tr></thead>
+                <tbody>${data.length ? rowsHTML(data) : '<tr><td colspan="7" style="padding:20px;text-align:center;color:#999">No items match this report.</td></tr>'}</tbody>
+            </table>`;
+
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+        <title>${title}</title>
+        <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 32px 40px; color: #2D2D3A; }
+            h1 { font-size: 20px; color: #3D2A8A; margin-bottom: 4px; }
+            .meta { font-size: 12px; color: #888; margin-bottom: 24px; }
+            .summary { display: flex; gap: 24px; margin-bottom: 24px; padding: 14px 18px; background: #F5F4F9; border-radius: 8px; }
+            .summary div { font-size: 13px; }
+            .summary strong { display: block; font-size: 22px; color: #3D2A8A; }
+            @media print {
+                body { padding: 16px 20px; }
+                button { display: none !important; }
+                @page { margin: 1cm; }
+                img { max-width: 130px !important; height: auto !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            }
+        </style>
+    </head><body>
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px">
+            <div>
+                <h1>${title}</h1>
+                <div class="meta">Generated ${now} · ${ownerLabel}</div>
+            </div>
+            <button onclick="window.print()" style="padding:8px 18px;background:#3D2A8A;color:white;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;margin-top:4px">🖨️ Print / Save PDF</button>
+        </div>
+        <div class="summary">
+            <div><strong>${data.length}</strong>Total Items</div>
+            <div><strong>${data.filter(i=>i.priority==='high').length}</strong>High Priority</div>
+            <div><strong>${data.filter(i=>i.status==='follow-up').length}</strong>Follow-Ups</div>
+            <div><strong>${data.filter(i=>i.contactName).length}</strong>Have Contact</div>
+            <div><strong>${data.filter(i=>i.due&&i.due<today&&i.status!=='completed').length}</strong>Overdue</div>
+        </div>
+        ${sectionsHTML}
+    </body></html>`;
+
+    const win = window.open('', '_blank');
+    win.document.write(html);
+    win.document.close();
+    if (autoPrint) setTimeout(() => win.print(), 400);
+}
+
+// ==================== SECTION TAG HTML ====================
+
+function projTagHTML(key) {
+    const label = PROJ_LABEL[key] || key;
+    const s = sections.find(p => p.key === key);
+    if (s) {
+        const c = SECTION_COLORS[s.colorIdx % SECTION_COLORS.length];
+        return `<span class="tag" style="background:${c.bg};color:${c.text}">${label}</span>`;
+    }
+    return `<span class="tag" style="background:#F3F3F3;color:#555">${label}</span>`;
+}
+
+// ==================== RENDER SIDEBAR SECTIONS ====================
+
+function renderSidebarSections() {
+    const container = document.getElementById('sidebar-sections');
+    if (!container) return;
+    if (!sections.length) { container.innerHTML = ''; return; }
+    container.innerHTML = `
+        <div class="nav-section">
+            <div class="nav-label">My Sections</div>
+            ${sections.map(s => `
+                <div class="nav-item" draggable="true" data-key="${s.key}" onclick="setView('${s.key}')">
+                    <span class="nav-icon">${s.icon}</span> ${esc(s.name)}
+                    <span class="nav-badge hidden" id="nb-${s.key}">0</span>
+                    <span class="drag-handle" title="Drag to reorder">⠿</span>
+                </div>
+            `).join('')}
+        </div>
+    `;
+    initSidebarDrag();
+}
+
+// ==================== SIDEBAR DRAG-TO-REORDER ====================
+
+function initSidebarDrag() {
+    const container = document.getElementById('sidebar-sections');
+    if (!container) return;
+    const items = Array.from(container.querySelectorAll('.nav-item[data-key]'));
+    let dragSrc = null;
+
+    items.forEach(item => {
+        item.addEventListener('dragstart', e => {
+            dragSrc = item;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', item.dataset.key);
+            setTimeout(() => item.style.opacity = '0.4', 0);
+        });
+
+        item.addEventListener('dragend', () => {
+            dragSrc = null;
+            items.forEach(i => {
+                i.style.opacity = '';
+                i.classList.remove('drag-over');
+            });
+        });
+
+        item.addEventListener('dragover', e => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (item !== dragSrc) {
+                items.forEach(i => i.classList.remove('drag-over'));
+                item.classList.add('drag-over');
+            }
+        });
+
+        item.addEventListener('dragleave', () => {
+            item.classList.remove('drag-over');
+        });
+
+        item.addEventListener('drop', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!dragSrc || dragSrc === item) return;
+            const fromKey = dragSrc.dataset.key;
+            const toKey   = item.dataset.key;
+            const fromIdx = sections.findIndex(s => s.key === fromKey);
+            const toIdx   = sections.findIndex(s => s.key === toKey);
+            if (fromIdx === -1 || toIdx === -1) return;
+            // Reorder the sections array
+            const [moved] = sections.splice(fromIdx, 1);
+            sections.splice(toIdx, 0, moved);
+            saveSections();
+            renderSidebarSections();
+            renderSectionOptions();
+            updateBadges();
+        });
+    });
+}
+
+// ==================== RENDER SECTION OPTIONS IN FORMS ====================
+
+function renderSectionOptions() {
+    const sel = document.getElementById('f-project');
+    if (!sel) return;
+    sel.innerHTML = sections.length
+        ? sections.map(s => `<option value="${s.key}">${s.icon} ${s.name}</option>`).join('')
+        : '<option value="">— No sections yet —</option>';
+}
+
+// ==================== MANAGE SECTIONS MODAL ====================
+
+function openManageSections() {
+    const list = document.getElementById('manage-sections-list');
+
+    if (!sections.length) {
+        list.innerHTML = `<div style="font-size:13px;color:var(--text-muted);padding:8px 0">No sections yet. Add one below to get started.</div>`;
+    } else {
+        list.innerHTML = sections.map((s, idx) => `
+            <div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)">
+                <span style="font-size:18px;width:28px;text-align:center">${s.icon}</span>
+                <span style="flex:1;font-size:13px;font-weight:600">${esc(s.name)}</span>
+                <span style="font-size:11px;color:var(--text-muted);padding:2px 7px;background:var(--bg);border-radius:10px">${(CATS[s.key]||[]).length} cats</span>
+                <button class="btn btn-outline" style="padding:4px 10px;font-size:12px" onclick="openEditCats('${s.key}')">Edit Categories</button>
+                <button class="btn btn-danger" style="padding:4px 10px;font-size:12px" onclick="deleteSection('${s.key}')">Delete</button>
+            </div>
+        `).join('');
+    }
+
+    // Reset add form
+    ['np-icon','np-name','np-cats'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.value = ''; el.classList.remove('input-error'); }
+    });
+
+    document.getElementById('manage-sections-overlay').classList.remove('hidden');
+}
+
+function closeManageSections() {
+    document.getElementById('manage-sections-overlay').classList.add('hidden');
+}
+
+function addNewSection() {
+    const icon = document.getElementById('np-icon').value.trim() || '📁';
+    const name = document.getElementById('np-name').value.trim();
+    if (!name) {
+        document.getElementById('np-name').classList.add('input-error');
+        document.getElementById('np-name').focus();
+        return;
+    }
+    document.getElementById('np-name').classList.remove('input-error');
+
+    let key = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (sections.some(s => s.key === key)) key = key + '-' + Date.now().toString(36);
+
+    const catsRaw = document.getElementById('np-cats').value.trim();
+    // If the user typed custom categories, honor them; otherwise auto-assign from name
+    const cats = catsRaw
+        ? catsRaw.split(',').map(c => c.trim()).filter(Boolean)
+        : getAutoCategories(name);
+
+    const colorIdx = sections.length % SECTION_COLORS.length;
+    const newSection = { key, name, icon, cats, colorIdx };
+    sections.push(newSection);
+    mergeSectionIntoConfig(newSection);
+
+    saveSections();
+    renderSidebarSections();
+    renderSectionOptions();
+    updateBadges();
+    openManageSections();
+    render();
+}
+
+function deleteSection(key) {
+    const count = items.filter(i => i.project === key).length;
+    const msg = count
+        ? `This section has ${count} item${count !== 1 ? 's' : ''}. Those items will remain in your data but won't appear in any section. Delete the section anyway?`
+        : `Delete this section? This cannot be undone.`;
+    if (!confirm(msg)) return;
+
+    sections = sections.filter(s => s.key !== key);
+    delete PROJ_LABEL[key];
+    delete PROJ_ICON[key];
+    delete CATS[key];
+
+    saveSections();
+    renderSidebarSections();
+    renderSectionOptions();
+    if (view === key) setView('dashboard');
+    updateBadges();
+    render();
+    openManageSections();
+}
+
+// ==================== EDIT CATEGORIES MODAL ====================
+
+let editCatsKey = null;
+
+function openEditCats(key) {
+    editCatsKey = key;
+    const label = PROJ_LABEL[key] || key;
+    document.getElementById('edit-cats-title').textContent = `Edit Categories — ${label}`;
+    document.getElementById('edit-cats-textarea').value = (CATS[key] || []).join('\n');
+    document.getElementById('edit-cats-save-btn').setAttribute('onclick', `saveSectionCats('${key}')`);
+    document.getElementById('edit-cats-overlay').classList.remove('hidden');
+}
+
+function closeEditCats() {
+    document.getElementById('edit-cats-overlay').classList.add('hidden');
+    editCatsKey = null;
+}
+
+function saveSectionCats(key) {
+    const raw = document.getElementById('edit-cats-textarea').value;
+    const cats = raw.split('\n').map(c => c.trim()).filter(Boolean);
+    if (!cats.length) {
+        document.getElementById('edit-cats-textarea').style.borderColor = 'var(--red)';
+        setTimeout(() => document.getElementById('edit-cats-textarea').style.borderColor = '', 1500);
+        return;
+    }
+
+    CATS[key] = cats;
+
+    const s = sections.find(p => p.key === key);
+    if (s) {
+        s.cats = cats;
+        saveSections();
+    }
+
+    if (document.getElementById('f-project')?.value === key) updateCats();
+    closeEditCats();
+    openManageSections();
+}
+
+// ==================== SETTINGS MODAL ====================
+
+async function resetAllData() {
+    if (!confirm('This will permanently delete all your sections, tasks, and data. Are you sure you want to start over?')) return;
+    if (!currentUser) return;
+    await sb.from('user_data').delete().eq('user_id', currentUser.id);
+    location.reload();
+}
+
+function openSettings() {
+    document.getElementById('s-name').value = trackerName;
+    document.getElementById('settings-overlay').classList.remove('hidden');
+    setTimeout(() => document.getElementById('s-name').focus(), 50);
+}
+
+function closeSettings() {
+    document.getElementById('settings-overlay').classList.add('hidden');
+}
+
+function saveSettings() {
+    trackerName = document.getElementById('s-name').value.trim();
+    syncToSupabase();
+    updateBranding();
+    closeSettings();
+}
+
+// ==================== WELCOME / SETUP FLOW ====================
+
+function renderWelcomeSections() {
+    const list = document.getElementById('welcome-sections-list');
+    const countEl = document.getElementById('welcome-section-count');
+    const startBtn = document.getElementById('welcome-start-btn');
+
+    if (!welcomeSections.length) {
+        list.style.display = 'none';
+        countEl.textContent = '';
+        startBtn.disabled = true;
+        startBtn.style.opacity = '0.5';
+        startBtn.style.cursor = 'not-allowed';
+    } else {
+        list.style.display = 'flex';
+        list.innerHTML = welcomeSections.map((s, idx) => `
+            <div class="section-preview-item">
+                <span>${s.icon}</span>
+                <span>${esc(s.name)}</span>
+                <button class="remove-section-btn" onclick="removeWelcomeSection(${idx})" title="Remove">✕</button>
+            </div>
+        `).join('');
+        countEl.textContent = `${welcomeSections.length} section${welcomeSections.length !== 1 ? 's' : ''} added`;
+        startBtn.disabled = false;
+        startBtn.style.opacity = '1';
+        startBtn.style.cursor = 'pointer';
+    }
+}
+
+function addWelcomeSection() {
+    const icon = document.getElementById('w-icon').value.trim() || '📁';
+    const name = document.getElementById('w-section-name').value.trim();
+    if (!name) {
+        const el = document.getElementById('w-section-name');
+        el.style.borderColor = 'var(--red)';
+        setTimeout(() => el.style.borderColor = '', 1500);
+        el.focus();
+        return;
+    }
+
+    const cats = getAutoCategories(name);
+
+    welcomeSections.push({ icon, name, cats });
+    document.getElementById('w-icon').value = '';
+    document.getElementById('w-section-name').value = '';
+    document.getElementById('w-section-name').focus();
+    renderWelcomeSections();
+}
+
+function removeWelcomeSection(idx) {
+    welcomeSections.splice(idx, 1);
+    renderWelcomeSections();
+}
+
+function completeSetup() {
+    if (!welcomeSections.length) return;
+
+    // Save name
+    trackerName = document.getElementById('w-name').value.trim();
+
+    // Clear any stale data from previous sessions so every new setup starts fresh
+    items = [];
+    sections = [];
+
+    // Create sections from welcome flow
+    welcomeSections.forEach((ws, i) => {
+        let key = ws.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        if (sections.some(s => s.key === key)) key = key + '-' + Date.now().toString(36);
+        const cats = (ws.cats && ws.cats.length) ? ws.cats : ['General', 'Tasks', 'Follow-Up', 'Other'];
+        const colorIdx = i % SECTION_COLORS.length;
+        const newSection = { key, name: ws.name, icon: ws.icon, cats, colorIdx };
+        sections.push(newSection);
+        mergeSectionIntoConfig(newSection);
+    });
+
+    saveSections();
+    save();
+    renderSidebarSections();
+    renderSectionOptions();
+    updateBranding();
+    updateBadges();
+
+    document.getElementById('welcome-overlay').classList.add('hidden');
+    render();
+}
+
+// ==================== IMAGE FUNCTIONS ====================
+
+function compressImage(file, maxDim, quality) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                let w = img.width, h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+                    else        { w = Math.round(w * maxDim / h); h = maxDim; }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w; canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+async function handleImageUpload(event) {
+    const files = Array.from(event.target.files);
+    for (const file of files) {
+        const data = await compressImage(file, 1200, 0.78);
+        pendingImages.push({ data, name: file.name, timestamp: new Date().toISOString() });
+        renderImagePreviews();
+    }
+    event.target.value = '';
+}
+
+function renderImagePreviews() {
+    const area = document.getElementById('image-preview-area');
+    if (!area) return;
+    if (!pendingImages.length) { area.innerHTML = ''; return; }
+    area.innerHTML = pendingImages.map((img, idx) => `
+        <div class="img-thumb-wrap">
+            <img src="${img.data}" class="img-thumb" title="${esc(img.name)}" style="cursor:default">
+            <button class="img-remove-btn" onclick="removePendingImage(${idx})" title="Remove">✕</button>
+        </div>
+    `).join('');
+}
+
+function removePendingImage(idx) {
+    pendingImages.splice(idx, 1);
+    renderImagePreviews();
+}
+
+function removeImageFromItem(id, idx) {
+    const item = items.find(i => i.id === id);
+    if (!item || !item.images) return;
+    if (!confirm('Remove this photo? This cannot be undone.')) return;
+    item.images.splice(idx, 1);
+    item.updatedAt = new Date().toISOString();
+    save();
+    openDetail(id);
+}
+
+function viewImageFullsize(id, idx) {
+    const item = items.find(i => i.id === id);
+    if (!item || !item.images || !item.images[idx]) return;
+    const img = item.images[idx];
+    const win = window.open('', '_blank');
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
+        <title>${esc(img.name)}</title>
+        <style>
+            * { margin:0; padding:0; box-sizing:border-box; }
+            body { background:#111; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; gap:12px; font-family:sans-serif; }
+            img { max-width:100vw; max-height:90vh; object-fit:contain; display:block; }
+            .caption { color:#aaa; font-size:13px; padding:4px 0 12px; }
+        </style></head><body>
+        <img src="${img.data}" alt="${esc(img.name)}">
+        <div class="caption">${esc(img.name)} · Added ${fmtDateTime(img.timestamp)}</div>
+    </body></html>`);
+    win.document.close();
+}
+
+// ==================== BADGES ====================
+
+function updateBadges() {
+    const open = items.filter(i => i.status !== 'completed');
+    set('nb-all',      open.length);
+    set('nb-followups',items.filter(i => i.status === 'follow-up').length);
+    set('nb-calls',    items.filter(i => i.contactName && i.status !== 'completed').length);
+    set('nb-high',     items.filter(i => i.priority === 'high' && i.status !== 'completed').length);
+    sections.forEach(s =>
+        set(`nb-${s.key}`, items.filter(i => i.project === s.key && i.status !== 'completed').length));
+}
+
+function set(id, n) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = n;
+    el.classList.toggle('hidden', n === 0);
+}
+
+// ==================== UTILS ====================
+
+function todayStr()    { return new Date().toISOString().split('T')[0]; }
+function tomorrowStr() { const d = new Date(); d.setDate(d.getDate()+1); return d.toISOString().split('T')[0]; }
+function fmtDate(s)    { if (!s) return '—'; const d = new Date(s+'T00:00:00'); return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
+function fmtDateTime(s){ if (!s) return '—'; const d = new Date(s); return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) + ' at ' + d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}); }
+function esc(s)        { if (!s) return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ==================== EVENT LISTENERS ====================
+
+['add-overlay','detail-overlay','report-overlay','manage-sections-overlay','edit-cats-overlay','settings-overlay'].forEach(id => {
+    document.getElementById(id).addEventListener('click', function(e) {
+        if (e.target === this) {
+            if      (id === 'add-overlay')              closeAdd();
+            else if (id === 'detail-overlay')           closeDetail();
+            else if (id === 'report-overlay')           closeReports();
+            else if (id === 'manage-sections-overlay')  closeManageSections();
+            else if (id === 'edit-cats-overlay')        closeEditCats();
+            else if (id === 'settings-overlay')         closeSettings();
+        }
+    });
+});
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        closeAdd(); closeDetail(); closeManageSections();
+        closeEditCats(); closeSettings();
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); openAdd(); }
+});
+
+// ==================== AUTH UI FUNCTIONS ====================
+
+let authMode = 'signin'; // 'signin' | 'signup'
+
+function toggleAuthMode() {
+    authMode = authMode === 'signin' ? 'signup' : 'signin';
+    const isSignup = authMode === 'signup';
+    document.getElementById('auth-subtitle').textContent = isSignup
+        ? 'Create an account to get started.'
+        : 'Sign in to access your tracker from any device.';
+    document.getElementById('auth-name-group').style.display = isSignup ? '' : 'none';
+    document.getElementById('auth-submit-btn').textContent = isSignup ? 'Create Account' : 'Sign In';
+    document.getElementById('auth-toggle-text').textContent = isSignup ? 'Already have an account?' : "Don't have an account?";
+    document.getElementById('auth-toggle-link').textContent = isSignup ? 'Sign in' : 'Create one';
+    document.getElementById('auth-error').style.display = 'none';
+}
+
+async function authSubmit() {
+    const email    = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    const errEl    = document.getElementById('auth-error');
+    errEl.style.display = 'none';
+
+    if (!email || !password) { showAuthError('Please enter your email and password.'); return; }
+
+    const btn = document.getElementById('auth-submit-btn');
+    btn.textContent = '…';
+    btn.disabled = true;
+
+    if (authMode === 'signup') {
+        const name = document.getElementById('auth-name').value.trim();
+        const { data, error } = await sb.auth.signUp({ email, password });
+        if (error) { showAuthError(error.message); btn.textContent = 'Create Account'; btn.disabled = false; return; }
+        if (data.user) {
+            currentUser = data.user;
+            trackerName = name || '';
+            await syncToSupabase();
+        }
+    } else {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) { showAuthError(error.message); btn.textContent = 'Sign In'; btn.disabled = false; return; }
+        currentUser = data.user;
+    }
+}
+
+function showAuthError(msg) {
+    const el = document.getElementById('auth-error');
+    el.textContent = msg;
+    el.style.display = '';
+}
+
+async function showForgotPassword() {
+    const email = document.getElementById('auth-email').value.trim();
+    if (!email) { showAuthError('Enter your email above first, then click Forgot password.'); return; }
+    const { error } = await sb.auth.resetPasswordForEmail(email);
+    if (error) { showAuthError(error.message); }
+    else { showAuthError('Password reset email sent — check your inbox.'); }
+}
+
+async function signOut() {
+    await sb.auth.signOut();
+    location.reload();
+}
+
+// ==================== INIT ====================
+
+sb.auth.onAuthStateChange(async (event, session) => {
+    if (session && session.user) {
+        currentUser = session.user;
+        document.getElementById('auth-overlay').style.display = 'none';
+
+        await load();
+        updateBranding();
+        renderSidebarSections();
+        renderSectionOptions();
+        updateCats();
+        updateBadges();
+
+        const isFirstTime = !trackerName && !sections.length;
+        if (isFirstTime) {
+            document.getElementById('welcome-overlay').classList.remove('hidden');
+        }
+        render();
+    } else {
+        currentUser = null;
+        document.getElementById('auth-overlay').style.display = 'flex';
+        document.getElementById('auth-submit-btn').textContent = 'Sign In';
+        document.getElementById('auth-submit-btn').disabled = false;
+    }
+});
+</script>
+</body>
+</html>
