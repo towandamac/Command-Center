@@ -895,9 +895,7 @@
                 <h2 style="font-size:22px;font-weight:900;color:var(--primary-dark);margin-bottom:6px">Command Center</h2>
                 <p style="font-size:13px;color:var(--text-muted)" id="auth-subtitle">Sign in to access your tracker from any device.</p>
             </div>
-
             <div id="auth-error" style="display:none;background:#FFEBEE;border-radius:8px;padding:10px 14px;font-size:13px;color:var(--red);margin-bottom:16px;font-weight:600"></div>
-
             <div class="form-group">
                 <label>Email</label>
                 <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email"
@@ -908,20 +906,16 @@
                 <input type="password" id="auth-password" placeholder="••••••••" autocomplete="current-password"
                        onkeydown="if(event.key==='Enter')authSubmit()">
             </div>
-
             <div id="auth-name-group" class="form-group" style="display:none">
                 <label>Your Name <span style="font-weight:400;text-transform:none">(for your tracker)</span></label>
                 <input type="text" id="auth-name" placeholder="e.g. Towanda"
                        onkeydown="if(event.key==='Enter')authSubmit()">
             </div>
-
             <button class="btn btn-primary" style="width:100%;padding:11px;font-size:14px;margin-top:4px" onclick="authSubmit()" id="auth-submit-btn">Sign In</button>
-
             <div style="text-align:center;margin-top:16px;font-size:13px;color:var(--text-muted)">
                 <span id="auth-toggle-text">Don't have an account?</span>
                 <span style="color:var(--primary);cursor:pointer;font-weight:600;margin-left:4px" onclick="toggleAuthMode()" id="auth-toggle-link">Create one</span>
             </div>
-
             <div style="text-align:center;margin-top:10px">
                 <span style="color:var(--text-muted);font-size:12px;cursor:pointer" onclick="showForgotPassword()">Forgot password?</span>
             </div>
@@ -930,7 +924,7 @@
 </div>
 
 <!-- ======================== SIDEBAR ======================== -->
-<nav class="sidebar">
+<nav class="sidebar" id="main-sidebar" style="display:none">
     <div class="sidebar-brand" onclick="openSettings()" title="Click to rename your tracker">
         <h1 id="sidebar-title">⚡ Command Center</h1>
         <p id="sidebar-subtitle">Your Project Tracker</p>
@@ -973,7 +967,7 @@
 </nav>
 
 <!-- ======================== MAIN ======================== -->
-<div class="main">
+<div class="main" id="main-content" style="display:none">
     <div class="topbar">
         <div class="topbar-title" id="view-title">Dashboard</div>
         <div class="search-wrap">
@@ -1480,7 +1474,7 @@ async function syncToSupabase() {
             items:        items,
             updated_at:   new Date().toISOString()
         }, { onConflict: 'user_id' });
-    if (error) console.error('Sync error:', error);
+    if (error) alert('Save error: ' + error.message);
 }
 
 function uid() {
@@ -2808,9 +2802,9 @@ document.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); openAdd(); }
 });
 
-// ==================== AUTH UI FUNCTIONS ====================
+// ==================== AUTH UI ====================
 
-let authMode = 'signin'; // 'signin' | 'signup'
+let authMode = 'signin';
 
 function toggleAuthMode() {
     authMode = authMode === 'signin' ? 'signup' : 'signin';
@@ -2845,6 +2839,8 @@ async function authSubmit() {
             currentUser = data.user;
             trackerName = name || '';
             await syncToSupabase();
+            // Now sign in to get a full session
+            await sb.auth.signInWithPassword({ email, password });
         }
     } else {
         const { data, error } = await sb.auth.signInWithPassword({ email, password });
@@ -2878,6 +2874,8 @@ sb.auth.onAuthStateChange(async (event, session) => {
     if (session && session.user) {
         currentUser = session.user;
         document.getElementById('auth-overlay').style.display = 'none';
+        document.getElementById('main-sidebar').style.display = '';
+        document.getElementById('main-content').style.display = '';
 
         await load();
         updateBranding();
@@ -2893,6 +2891,8 @@ sb.auth.onAuthStateChange(async (event, session) => {
         render();
     } else {
         currentUser = null;
+        document.getElementById('main-sidebar').style.display = 'none';
+        document.getElementById('main-content').style.display = 'none';
         document.getElementById('auth-overlay').style.display = 'flex';
         document.getElementById('auth-submit-btn').textContent = 'Sign In';
         document.getElementById('auth-submit-btn').disabled = false;
